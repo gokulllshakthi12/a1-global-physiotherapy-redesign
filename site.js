@@ -6,15 +6,44 @@ document.addEventListener('click',e=>{if(!menu.contains(e.target))toggle(false)}
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&menu.getAttribute('aria-expanded')==='true'){toggle(false);menu.focus()}})
 document.querySelectorAll('.book').forEach(b=>b.onclick=()=>dialog.showModal())
 dialog.querySelector('.close').onclick=()=>dialog.close()
-let current=0, photos=document.querySelectorAll('.photos img')
-document.querySelectorAll('.slider button').forEach((b,i)=>b.onclick=()=>{
-photos[current].hidden=true
-current=(current+(i?1:2))%3
-photos[current].hidden=false
-$('#count').textContent='0'+(current+1)
-$('.slider i').style.setProperty('--pos',current*100+'%')
-$('#status').textContent=photos[current].alt
-})
+const photos=document.querySelectorAll('.photos img')
+if(photos.length>1 && $('#rotation')){
+  const control=$('#rotation')
+  const reduced=window.matchMedia('(prefers-reduced-motion: reduce)')
+  let current=0, playing=true, timer
+  function schedule(){
+    clearTimeout(timer)
+    if(playing && !document.hidden && !dialog.open)
+      timer=setTimeout(()=>advance(1,false),5000)
+  }
+  function advance(step,manual){
+    photos[current].hidden=true
+    current=(current+step+photos.length)%photos.length
+    const photo=photos[current]
+    photo.hidden=false
+    if(!reduced.matches && photo.animate)
+      photo.animate([{transform:'translateX('+step*6+'%)',opacity:.55},{transform:'translateX(0)',opacity:1}],{duration:550,easing:'ease-out'})
+    $('#count').textContent=String(current+1).padStart(2,'0')
+    $('.slider i').style.setProperty('--pos',current*100+'%')
+    if(manual) $('#status').textContent=photo.alt
+    schedule()
+  }
+  function update(){
+    control.setAttribute('aria-label',playing?'Pause slideshow':'Play slideshow')
+    control.title=control.getAttribute('aria-label')
+    control.classList.toggle('paused',!playing)
+    schedule()
+  }
+  document.querySelectorAll('.slider button:not(#rotation)').forEach((button,i)=>{
+    button.onclick=()=>advance(i?1:-1,true)
+  })
+  control.onclick=()=>{playing=!playing;update()}
+  window.addEventListener('pageshow',schedule,typeof signal==='undefined'?{}:{signal})
+  document.addEventListener('visibilitychange',schedule)
+  dialog.addEventListener('close',schedule)
+  document.querySelectorAll('.book').forEach(button=>button.addEventListener('click',schedule))
+  update()
+}
 if($('form'))$('form').onsubmit=e=>{e.preventDefault();$('form p:last-child').textContent='Details checked. Nothing was sent. For a real enquiry, use the live contact page.'}
 if($('form'))$('form').oninput=()=>$('form p:last-child').textContent=''
 
